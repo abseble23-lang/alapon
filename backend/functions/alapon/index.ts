@@ -6,7 +6,9 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 // This function adds the WebRTC relay (TURN) servers, file upload links and the app download link.
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 3, prepare: false });
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const REPO = "abseble23-lang/alapon";
+// Releases come from the alapon repo. Until it is public (GitHub hides private releases),
+// fall back to the old releases in tqii-live-class so the download link keeps working.
+const REPOS = ["abseble23-lang/alapon", "abseble23-lang/tqii-live-class"];
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type",
@@ -132,15 +134,18 @@ async function withPush(r: Record<string, any>) {
 
 /** Newest আলাপন release on GitHub: { version, url } */
 async function latestRelease() {
-  const r = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=40`, {
-    headers: { "User-Agent": "alapon", Accept: "application/vnd.github+json" },
-  });
-  const list = r.ok ? await r.json() : [];
-  const rel = list.find((x: any) => String(x.tag_name).startsWith("alapon-v") && !x.draft);
-  if (!rel) return null;
-  const asset = rel.assets?.find((a: any) => a.name === "Alapon.apk");
-  const version = Number(String(rel.tag_name).split(".").pop());
-  return { version, tag: rel.tag_name, url: asset?.browser_download_url ?? rel.html_url, notes: rel.body ?? "" };
+  for (const repo of REPOS) {
+    const r = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=40`, {
+      headers: { "User-Agent": "alapon", Accept: "application/vnd.github+json" },
+    });
+    const list = r.ok ? await r.json() : [];
+    const rel = Array.isArray(list) ? list.find((x: any) => String(x.tag_name).startsWith("alapon-v") && !x.draft) : null;
+    if (!rel) continue;
+    const asset = rel.assets?.find((a: any) => a.name === "Alapon.apk");
+    const version = Number(String(rel.tag_name).split(".").pop());
+    return { version, tag: rel.tag_name, url: asset?.browser_download_url ?? rel.html_url, notes: rel.body ?? "", repo };
+  }
+  return null;
 }
 
 Deno.serve(async (req) => {
