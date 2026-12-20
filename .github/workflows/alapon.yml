@@ -43,13 +43,17 @@ jobs:
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          NEW_KEYSTORE_BASE64: ${{ secrets.NEW_KEYSTORE_BASE64 }}
+          NEW_KEYSTORE_PASSWORD: ${{ secrets.NEW_KEYSTORE_PASSWORD }}
         run: |
-          # Same signing key as the old builds, so installed phones can update in place.
-          if [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::KEYSTORE_PASSWORD or KEYSTORE_BASE64 secret missing"; exit 1
+          # Old key (same as earlier builds) + new key for rotation; see .github/scripts/rotate-sign.sh
+          if [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEYSTORE_BASE64" ] || [ -z "$NEW_KEYSTORE_BASE64" ] || [ -z "$NEW_KEYSTORE_PASSWORD" ]; then
+            echo "::error::Signing secrets missing: need KEYSTORE_BASE64, KEYSTORE_PASSWORD, NEW_KEYSTORE_BASE64, NEW_KEYSTORE_PASSWORD"; exit 1
           fi
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
           echo "KEYSTORE_FILE=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
+          echo "$NEW_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release-new.p12"
+          echo "NEW_KEYSTORE_FILE=$RUNNER_TEMP/release-new.p12" >> "$GITHUB_ENV"
 
       - name: Build release APK
         id: build
@@ -65,6 +69,12 @@ jobs:
 
       - name: Collect APK
         run: cp android/app/build/outputs/apk/release/app-release.apk Alapon.apk
+
+      - name: Rotate to new signing key
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          NEW_KEYSTORE_PASSWORD: ${{ secrets.NEW_KEYSTORE_PASSWORD }}
+        run: .github/scripts/rotate-sign.sh Alapon.apk
 
       - name: Publish release
         if: github.ref == 'refs/heads/main'
