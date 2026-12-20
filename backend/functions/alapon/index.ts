@@ -6,7 +6,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 // This function adds the WebRTC relay (TURN) servers, file upload links and the app download link.
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 3, prepare: false });
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const REPO = "abseble23-lang/tqii-live-class";
+const REPO = "abseble23-lang/alapon";
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type",
