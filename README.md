@@ -23,7 +23,7 @@ and publishes it as release `alapon-v1.0.N`. Build + backend reports are written
 Moved here on 2026-12-20 from the `alapon` branch of `tqii-live-class` (commit history kept).
 
 ### Still to do after the move
-- Add repo secrets `KEYSTORE_PASSWORD` and `KEYSTORE_BASE64` (base64 of the same `.p12` used before), so CI can sign.
+- Add repo secrets `NEW_KEYSTORE_BASE64` and `NEW_KEYSTORE_PASSWORD` (the 2027 key). Alapon is signed with that key only; phones with an older build must reinstall once.
 - The edge function now reads releases from this repo. GitHub only serves release downloads without login
   from a **public** repo, so either make this repo public or host the APK elsewhere, then redeploy the `alapon` function.
   Until the function is redeployed, the download link keeps serving the old releases from `tqii-live-class`.
