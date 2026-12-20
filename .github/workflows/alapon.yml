@@ -2,8 +2,7 @@ name: Alapon (build APK + backend check)
 
 on:
   push:
-    branches: [alapon]
-    paths: ["alapon/**", ".github/workflows/alapon.yml"]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -18,7 +17,7 @@ jobs:
         with:
           node-version: "22"
       - name: End-to-end check
-        run: node alapon/tools/e2e.mjs | tee e2e.json
+        run: node tools/e2e.mjs | tee e2e.json
       - uses: actions/upload-artifact@v4
         with:
           name: alapon-e2e
@@ -43,16 +42,18 @@ jobs:
       - name: Signing key
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
-          if [ -n "$KEYSTORE_PASSWORD" ]; then
-            echo "KEYSTORE_FILE=$GITHUB_WORKSPACE/android/keystore/tqii-release-2026.p12" >> "$GITHUB_ENV"
-          else
-            echo "::error::KEYSTORE_PASSWORD secret missing"; exit 1
+          # Same signing key as the old builds, so installed phones can update in place.
+          if [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::KEYSTORE_PASSWORD or KEYSTORE_BASE64 secret missing"; exit 1
           fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
 
       - name: Build release APK
         id: build
-        working-directory: alapon/android
+        working-directory: android
         env:
           VERSION_CODE: ${{ github.run_number }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -63,10 +64,10 @@ jobs:
           gradle assembleRelease --console=plain 2>&1 | tee $GITHUB_WORKSPACE/build.log
 
       - name: Collect APK
-        run: cp alapon/android/app/build/outputs/apk/release/app-release.apk Alapon.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk Alapon.apk
 
       - name: Publish release
-        if: github.ref == 'refs/heads/alapon'
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: alapon-v1.0.${{ github.run_number }}
@@ -74,7 +75,7 @@ jobs:
           body: |
             আলাপন — private meetings (video, audio, chat, screen share). Download Alapon.apk and install.
           files: Alapon.apk
-          make_latest: false
+          make_latest: true
 
       - name: Save build report to the alapon-ci branch
         if: always()
